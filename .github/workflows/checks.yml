@@ -19,9 +19,18 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev xvfb xdotool
       - run: cargo test --locked --release --lib
       - run: cargo build --locked --release
+      - name: Verify Linux player window
+        if: runner.os == 'Linux'
+        run: |
+          dbus-run-session -- xvfb-run -a bash -eu <<'SH'
+          target/release/soundplayer-library &
+          player=$!
+          trap 'kill "$player" 2>/dev/null || true' EXIT
+          timeout 45 xdotool search --sync --onlyvisible --pid "$player" --name '^SoundPlayer$'
+          SH
       - name: Package native executable
         shell: bash
         run: |
@@ -32,6 +41,28 @@ jobs:
           cp native/vendor/jszip/LICENSE.markdown SoundPlayer/licenses/JSZip.md
           cp native/vendor/material-icons/LICENSE SoundPlayer/licenses/Material-Icons.txt
           tar -czf SoundPlayer.tar.gz SoundPlayer
+      - name: Build macOS application bundle
+        if: runner.os == 'macOS'
+        run: |
+          bundle="SoundPlayer.app/Contents"
+          mkdir -p "$bundle/MacOS" "$bundle/Resources"
+          cp SoundPlayer/soundplayer "$bundle/MacOS/SoundPlayer"
+          cp -R SoundPlayer/licenses SoundPlayer/LICENSE native/icons/icon.png "$bundle/Resources/"
+          version=$(plutil -extract version raw native/tauri.conf.json)
+          plutil -create xml1 "$bundle/Info.plist"
+          for item in CFBundleExecutable:SoundPlayer CFBundleName:SoundPlayer CFBundleIdentifier:com.soundplayer.app CFBundlePackageType:APPL CFBundleShortVersionString:"$version" CFBundleVersion:"$version"; do
+            plutil -insert "${item%%:*}" -string "${item#*:}" "$bundle/Info.plist"
+          done
+          codesign --force --sign - SoundPlayer.app
+          codesign --verify --strict SoundPlayer.app
+          open -n SoundPlayer.app
+          for attempt in {1..30}; do
+            if pgrep -f '/SoundPlayer.app/Contents/MacOS/SoundPlayer' >/dev/null; then break; fi
+            sleep 1
+          done
+          sleep 3
+          pgrep -f '/SoundPlayer.app/Contents/MacOS/SoundPlayer'
+          tar -czf SoundPlayer.tar.gz SoundPlayer.app
       - uses: actions/upload-artifact@v4
         with:
           name: SoundPlayer-${{ runner.os }}-${{ runner.arch }}
