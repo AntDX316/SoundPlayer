@@ -6,7 +6,35 @@ on:
 permissions:
   contents: read
 jobs:
-  windows:
+  rust-windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      CARGO_TARGET_DIR: native/target
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test Rust library access
+        run: cargo test --locked --release --lib
+      - name: Package the Rust player
+        run: ./native/package-windows.ps1
+      - name: Verify portable executable and licenses
+        shell: pwsh
+        run: |
+          $destination = Join-Path $env:RUNNER_TEMP 'soundplayer-package'
+          Expand-Archive native/target/SoundPlayer-Windows-portable.zip $destination
+          $package = Join-Path $destination 'SoundPlayer'
+          $packed = Get-FileHash (Join-Path $package 'SoundPlayer.exe')
+          $built = Get-FileHash native/target/release/soundplayer-library.exe
+          if ($packed.Hash -ne $built.Hash) { throw 'Packaged executable differs from the build' }
+          foreach ($file in 'LICENSE', 'licenses/JSZip.md', 'licenses/Material-Icons.txt') {
+            if (!(Test-Path (Join-Path $package $file) -PathType Leaf)) { throw "Missing $file" }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SoundPlayer-Windows-portable
+          path: native/target/SoundPlayer-Windows-portable.zip
+          if-no-files-found: error
+  electron-compatibility:
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
