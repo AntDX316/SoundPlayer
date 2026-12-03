@@ -187,3 +187,5 @@ cargo run --locked --manifest-path native/Cargo.toml
 ```
 
 Cargo embeds the player UI, ZIP library and icon font in the executable. The Open and Save library dialogs grant the Rust host access to the selected ZIP. The preview uses a separate WebView profile. To bring over an Electron library, export its ZIP in the released player and open the ZIP in the preview.
+
+To package the Rust preview on Windows, run `.\native\package-windows.ps1` from PowerShell. Extract `native/target/SoundPlayer-Windows-portable.zip` and launch `SoundPlayer.exe` on a Windows PC with WebView2 installed.
