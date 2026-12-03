@@ -7,3 +7,12 @@ window.electronAPI = {
         headers: { 'x-library-path': encodeURIComponent(path) }
     })
 };
+
+window.saveBeforeClose = async () => {
+    try {
+        const player = window.soundPlayer;
+        if (player?.db && !player.libraryBusy) await player.saveState();
+    } finally {
+        await invokeNative('finish_close');
+    }
+};
