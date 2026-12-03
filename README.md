@@ -33,6 +33,8 @@ The existing `npm start` shortcut also launches the Rust player. Use `npm run st
 
 The native build requires no Node.js or npm installation. Cargo embeds the player UI, ZIP library and icon font in the executable. The Open and Save library dialogs grant the Rust host access to the selected ZIP. The Rust player uses a separate WebView profile.
 
+On macOS or Linux, run `bash native/package-unix.sh` to build the native archive at `target/SoundPlayer.tar.gz`. The corresponding npm shortcuts are `npm run build:mac` and `npm run build:linux`.
+
 To package the Rust player on Windows, run `.\native\package-windows.ps1` from PowerShell. Extract `native/target/SoundPlayer-Windows-portable.zip` and launch `SoundPlayer.exe` on a Windows PC with WebView2 installed.
 
 For a per-user Windows installation, download SoundPlayer-Rust-Setup.exe from the Windows release. It adds a Start menu shortcut and an entry in Installed apps. WebView2 is required. To build the installer, run the portable packaging script above, then run `makensis native/windows-installer.nsi` with NSIS 3.

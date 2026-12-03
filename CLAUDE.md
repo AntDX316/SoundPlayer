@@ -9,8 +9,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `npm run start:electron` - Launch the Electron compatibility application
 - `npm run build` - Build the Rust release executable for the current platform
 - `npm run build:win` - Build the Rust portable ZIP and Windows installer (NSIS 3 on PATH)
-- `npm run build:mac` - Build macOS DMG
-- `npm run build:linux` - Build Linux AppImage/DEB
+- `npm run build:mac` - Package the Rust macOS app archive on macOS
+- `npm run build:linux` - Package the Rust Linux executable archive on Linux
 - `npm run build:all` - Build for Windows and Linux
 - `python server.py` - Start local HTTP server for web testing (port 8000)
 
