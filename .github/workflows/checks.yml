@@ -65,7 +65,7 @@ jobs:
       - name: Ensure the WebView2 Runtime is installed
         shell: pwsh
         run: |
-          $client = '{F3017226-FE2A-4295-8BDF-00C779A80AEE}'
+          $client = '{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
           $keys = @(
             "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\$client",
             "HKCU:\Software\Microsoft\EdgeUpdate\Clients\$client"
