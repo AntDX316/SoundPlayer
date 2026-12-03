@@ -41,7 +41,7 @@ impl DevTools {
     fn evaluate(&mut self, expression: &str) -> Value {
         let result = self.command(
             "Runtime.evaluate",
-            json!({"expression":expression,"awaitPromise":true,"returnByValue":true}),
+            json!({"expression":expression,"userGesture":true,"awaitPromise":true,"returnByValue":true}),
         );
         assert!(
             result["exceptionDetails"].is_null(),
@@ -63,7 +63,7 @@ impl DevTools {
 }
 
 #[test]
-fn native_player_imports_a_track_and_restores_it_after_reload() {
+fn native_player_restores_library_and_resumes_playback() {
     let profile = tempfile::tempdir().unwrap();
     let port = TcpListener::bind("127.0.0.1:0")
         .unwrap()
@@ -117,9 +117,9 @@ fn native_player_imports_a_track_and_restores_it_after_reload() {
     let mut dev = DevTools(ws, 0);
     dev.wait("Boolean(window.soundPlayer?.ready)");
     dev.evaluate("soundPlayer.ready.then(()=>true)");
-    let wav = profile.path().join("fixture.wav");
+    let tracks = ["one.wav", "two.wav", "three.wav"].map(|name| profile.path().join(name));
     let mut bytes = b"RIFF".to_vec();
-    bytes.extend(16036u32.to_le_bytes());
+    bytes.extend(160036u32.to_le_bytes());
     bytes.extend(b"WAVEfmt ");
     bytes.extend(16u32.to_le_bytes());
     for n in [1u16, 1] {
@@ -132,9 +132,11 @@ fn native_player_imports_a_track_and_restores_it_after_reload() {
         bytes.extend(n.to_le_bytes());
     }
     bytes.extend(b"data");
-    bytes.extend(16000u32.to_le_bytes());
-    bytes.resize(16044, 0);
-    std::fs::write(&wav, bytes).unwrap();
+    bytes.extend(160000u32.to_le_bytes());
+    bytes.resize(160044, 0);
+    for track in &tracks {
+        std::fs::write(track, &bytes).unwrap();
+    }
     // Capture the detached input created by the real upload button without opening an OS dialog.
     let input = dev.command(
         "Runtime.evaluate",
@@ -150,16 +152,21 @@ fn native_player_imports_a_track_and_restores_it_after_reload() {
     );
     dev.command(
         "DOM.setFileInputFiles",
-        json!({"objectId":input["result"]["objectId"],"files":[wav]}),
+        json!({"objectId":input["result"]["objectId"],"files":tracks}),
     );
-    dev.wait("soundPlayer.files.size===1 && !soundPlayer.libraryBusy");
+    dev.wait("soundPlayer.files.size===3 && !soundPlayer.libraryBusy");
+    dev.evaluate("soundPlayer.playFile([...soundPlayer.files.keys()][0]).then(()=>true)");
+    dev.wait("soundPlayer.isPlaying && soundPlayer.audioElement.duration >= 9.9");
+    dev.evaluate("soundPlayer.setVolume(35); soundPlayer.seek(50); soundPlayer.pause(); true");
+    dev.wait("soundPlayer.audioElement.currentTime > 4");
     dev.evaluate("soundPlayer.saveState().then(()=>true)");
+    dev.evaluate("const search=document.getElementById('searchInput'); search.value='two'; search.dispatchEvent(new Event('input')); true");
+    dev.wait("document.querySelectorAll('.file-card').length===1 && document.querySelector('.file-card').textContent.includes('two')");
     dev.evaluate("window.__beforeReload=true");
     dev.command("Page.reload", json!({}));
     dev.wait("!window.__beforeReload && Boolean(window.soundPlayer?.ready)");
     dev.evaluate("soundPlayer.ready.then(()=>true)");
-    assert_eq!(
-        dev.evaluate("[...soundPlayer.files.values()][0].name"),
-        "fixture.wav"
-    );
+    dev.wait("soundPlayer.files.size===3 && soundPlayer.activeObjectURLs.size===0 && soundPlayer.resumePosition>4 && Math.abs(soundPlayer.audioElement.volume-.35)<.001");
+    dev.evaluate("document.getElementById('playBtn').click(); true");
+    dev.wait("soundPlayer.isPlaying && soundPlayer.audioElement.currentTime>4");
 }

@@ -30,23 +30,6 @@ async function importTracks() {
 test.beforeEach(async () => { directory = await fs.mkdtemp(path.join(os.tmpdir(), 'soundplayer-test-')); await launch(); });
 test.afterEach(async () => { await app?.close(); await fs.rm(directory, { recursive: true, force: true }); });
 
-test('imports, plays, seeks, changes volume, searches and persists lazily', async () => {
-    await importTracks();
-    await page.evaluate(async () => { const p = window.soundPlayer; await p.playFile([...p.files.keys()][0]); });
-    await expect.poll(() => page.evaluate(() => window.soundPlayer.isPlaying)).toBe(true);
-    await page.evaluate(() => { const p = window.soundPlayer; p.setVolume(35); p.seek(50); p.pause(); });
-    await expect.poll(() => page.evaluate(() => window.soundPlayer.audioElement.currentTime)).toBeGreaterThan(4);
-    await page.evaluate(() => window.soundPlayer.saveState());
-    await page.locator('#searchInput').fill('two');
-    await expect(page.locator('.file-card')).toHaveCount(1);
-    await page.reload(); await page.waitForFunction(() => window.soundPlayer?.ready); await page.evaluate(() => window.soundPlayer.ready);
-    const state = await page.evaluate(() => ({ size: soundPlayer.files.size, urls: soundPlayer.activeObjectURLs.size, position: soundPlayer.resumePosition, volume: soundPlayer.audioElement.volume }));
-    expect(state.size).toBe(3); expect(state.urls).toBe(0); expect(state.position).toBeGreaterThan(4); expect(state.volume).toBeCloseTo(.35);
-    await page.locator('#playBtn').click({ force: true });
-    await expect.poll(() => page.evaluate(() => soundPlayer.isPlaying)).toBe(true);
-    await expect.poll(() => page.evaluate(() => soundPlayer.audioElement.currentTime)).toBeGreaterThan(4);
-});
-
 test('exports a portable ZIP and restores through native IPC', async () => {
     await importTracks(); const target = path.join(directory, 'library.zip');
     await app.evaluate(({ dialog }, target) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: target }); dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [target] }); }, target);
