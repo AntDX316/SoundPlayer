@@ -83,6 +83,8 @@ Run `cargo test --locked` or `npm test` for native checks. On Windows the suite 
 
 ## Electron compatibility build
 
+Automatic GitHub checks build and test the Rust player. Run the SoundPlayer checks workflow with Electron compatibility enabled to test the legacy export build.
+
 ### Prerequisites
 
 - [Node.js](https://nodejs.org/) (v24 or higher)

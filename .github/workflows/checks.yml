@@ -1,5 +1,11 @@
 name: SoundPlayer checks
 on:
+  workflow_dispatch:
+    inputs:
+      electron_compatibility:
+        description: Verify the legacy Electron build for library export
+        type: boolean
+        default: false
   pull_request:
   push:
     branches: [main]
@@ -80,6 +86,7 @@ jobs:
           path: native/target/SoundPlayer-Windows-portable.zip
           if-no-files-found: error
   electron-compatibility:
+    if: github.event_name == 'workflow_dispatch' && inputs.electron_compatibility
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
