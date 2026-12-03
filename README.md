@@ -15,6 +15,18 @@ With its beautiful dark theme interface and responsive design, SoundPlayer makes
 
 Whether you're organizing your library, creating custom playlists, or just enjoying your favorite tracks with crystal-clear audio playback, SoundPlayer provides all the tools you need in an elegant, easy-to-use package.
 
+## Run the Rust desktop player
+
+SoundPlayer includes a Rust desktop host built with Tauri. On Windows with WebView2 and the Rust MSVC toolchain installed, run these commands from the repository root:
+
+```sh
+cargo run --locked
+```
+
+The native build requires no Node.js or npm installation. Cargo embeds the player UI, ZIP library and icon font in the executable. The Open and Save library dialogs grant the Rust host access to the selected ZIP. The preview uses a separate WebView profile. To bring over an Electron library, export its ZIP in the released player and open the ZIP in the preview.
+
+To package the Rust preview on Windows, run `.\native\package-windows.ps1` from PowerShell. Extract `native/target/SoundPlayer-Windows-portable.zip` and launch `SoundPlayer.exe` on a Windows PC with WebView2 installed.
+
 ## Version 1.1.1
 
 Renamed the repository and desktop branding to SoundPlayer. Existing library profiles and installer identity are preserved.
@@ -177,14 +189,3 @@ This project is licensed under the Apache License 2.0 - see the [LICENSE](LICENS
 
 - Thanks to all contributors who have helped shape SoundPlayer
 - Built with [Electron](https://www.electronjs.org/)
-### Rust desktop preview
-
-The `rust/native-desktop` branch includes a Tauri host for the player. On Windows with WebView2 and the Rust MSVC toolchain installed, run these commands from the repository root:
-
-```sh
-cargo run --locked --manifest-path native/Cargo.toml
-```
-
-The native build requires no Node.js or npm installation. Cargo embeds the player UI, ZIP library and icon font in the executable. The Open and Save library dialogs grant the Rust host access to the selected ZIP. The preview uses a separate WebView profile. To bring over an Electron library, export its ZIP in the released player and open the ZIP in the preview.
-
-To package the Rust preview on Windows, run `.\native\package-windows.ps1` from PowerShell. Extract `native/target/SoundPlayer-Windows-portable.zip` and launch `SoundPlayer.exe` on a Windows PC with WebView2 installed.

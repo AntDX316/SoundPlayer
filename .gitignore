@@ -37,3 +37,4 @@ Desktop.ini
 # Automated test artifacts
 test-results/
 playwright-report/
+/target/
