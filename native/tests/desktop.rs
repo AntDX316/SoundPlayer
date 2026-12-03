@@ -68,7 +68,7 @@ impl DevTools {
     }
 }
 
-fn with_tracks(check: impl FnOnce(&mut DevTools)) {
+fn with_player(check: impl FnOnce(&mut DevTools, &std::path::Path)) {
     let profile = tempfile::tempdir().unwrap();
     let port = TcpListener::bind("127.0.0.1:0")
         .unwrap()
@@ -122,30 +122,35 @@ fn with_tracks(check: impl FnOnce(&mut DevTools)) {
     let mut dev = DevTools(ws, 0);
     dev.wait("Boolean(window.soundPlayer?.ready)");
     dev.evaluate("soundPlayer.ready.then(()=>true)");
-    let tracks = ["one.wav", "two.wav", "three.wav"].map(|name| profile.path().join(name));
-    let mut bytes = b"RIFF".to_vec();
-    bytes.extend(160036u32.to_le_bytes());
-    bytes.extend(b"WAVEfmt ");
-    bytes.extend(16u32.to_le_bytes());
-    for n in [1u16, 1] {
-        bytes.extend(n.to_le_bytes());
-    }
-    for n in [8000u32, 16000] {
-        bytes.extend(n.to_le_bytes());
-    }
-    for n in [2u16, 16] {
-        bytes.extend(n.to_le_bytes());
-    }
-    bytes.extend(b"data");
-    bytes.extend(160000u32.to_le_bytes());
-    bytes.resize(160044, 0);
-    for track in &tracks {
-        std::fs::write(track, &bytes).unwrap();
-    }
-    // Capture the detached input created by the real upload button without opening an OS dialog.
-    let input = dev.command(
-        "Runtime.evaluate",
-        json!({"expression":r#"(() => {
+    check(&mut dev, profile.path());
+}
+
+fn with_tracks(check: impl FnOnce(&mut DevTools)) {
+    with_player(|dev, profile| {
+        let tracks = ["one.wav", "two.wav", "three.wav"].map(|name| profile.join(name));
+        let mut bytes = b"RIFF".to_vec();
+        bytes.extend(160036u32.to_le_bytes());
+        bytes.extend(b"WAVEfmt ");
+        bytes.extend(16u32.to_le_bytes());
+        for n in [1u16, 1] {
+            bytes.extend(n.to_le_bytes());
+        }
+        for n in [8000u32, 16000] {
+            bytes.extend(n.to_le_bytes());
+        }
+        for n in [2u16, 16] {
+            bytes.extend(n.to_le_bytes());
+        }
+        bytes.extend(b"data");
+        bytes.extend(160000u32.to_le_bytes());
+        bytes.resize(160044, 0);
+        for track in &tracks {
+            std::fs::write(track, &bytes).unwrap();
+        }
+        // Capture the detached input created by the real upload button without opening an OS dialog.
+        let input = dev.command(
+            "Runtime.evaluate",
+            json!({"expression":r#"(() => {
         const original = HTMLInputElement.prototype.click;
         let input;
         try {
@@ -154,13 +159,14 @@ fn with_tracks(check: impl FnOnce(&mut DevTools)) {
         } finally { HTMLInputElement.prototype.click = original; }
         return input;
     })()"#}),
-    );
-    dev.command(
-        "DOM.setFileInputFiles",
-        json!({"objectId":input["result"]["objectId"],"files":tracks}),
-    );
-    dev.wait("soundPlayer.files.size===3 && !soundPlayer.libraryBusy");
-    check(&mut dev);
+        );
+        dev.command(
+            "DOM.setFileInputFiles",
+            json!({"objectId":input["result"]["objectId"],"files":tracks}),
+        );
+        dev.wait("soundPlayer.files.size===3 && !soundPlayer.libraryBusy");
+        check(dev);
+    });
 }
 
 #[test]
@@ -216,5 +222,39 @@ fn folder_selection_and_cleared_library_survive_reload() {
         dev.evaluate("soundPlayer.clearAll().then(()=>true)");
         dev.reload();
         assert_eq!(dev.evaluate("soundPlayer.files.size"), 0);
+    });
+}
+
+#[test]
+fn legacy_arraybuffer_audio_survives_reload_and_plays_on_demand() {
+    with_tracks(|dev| {
+        let track = dev.evaluate(
+            r#"(async () => {
+            const p = soundPlayer;
+            const track = p.files.keys().next().value;
+            const blob = await p.getFile(track);
+            await p.storeFile(track, await blob.arrayBuffer());
+            return track;
+        })()"#,
+        );
+        dev.reload();
+        assert_eq!(dev.evaluate("soundPlayer.activeObjectURLs.size"), 0);
+        assert_eq!(
+            dev.evaluate(&format!(
+                "soundPlayer.getFile({track}).then(v => v instanceof ArrayBuffer)"
+            )),
+            true
+        );
+        dev.evaluate(&format!("soundPlayer.playFile({track}).then(()=>true)"));
+        dev.wait("soundPlayer.isPlaying && soundPlayer.audioElement.currentTime > 0");
+    });
+}
+
+#[test]
+fn native_player_loads_bundled_scripts_fonts_and_zip_library() {
+    with_player(|dev, _| {
+        assert_eq!(dev.evaluate("typeof JSZip"), "function");
+        assert_eq!(dev.evaluate("[...document.scripts].every(s => !s.src || new URL(s.src).origin === location.origin)"), true);
+        assert_eq!(dev.evaluate(r#"document.fonts.load('24px "Material Icons"').then(fonts => fonts.some(f => f.status === 'loaded'))"#), true);
     });
 }

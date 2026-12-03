@@ -66,19 +66,6 @@ test('unselected paths are rejected and user names render as text', async () => 
     await expect(page.locator('#folders')).toContainText('<img');
 });
 
-test('legacy ArrayBuffer libraries remain playable without eager audio reads', async () => {
-    const bytes = [...wav(10)];
-    await page.evaluate(async bytes => {
-        const p = soundPlayer;
-        await p.storeFile('legacy', new Uint8Array(bytes).buffer);
-        p.files.set('legacy', { id: 'legacy', name: 'legacy.wav' }); p.folders.get('all').files.add('legacy'); await p.saveState();
-    }, bytes);
-    await page.reload(); await page.evaluate(() => soundPlayer.ready);
-    expect(await page.evaluate(() => soundPlayer.activeObjectURLs.size)).toBe(0);
-    await page.evaluate(() => soundPlayer.playFile('legacy'));
-    await expect.poll(() => page.evaluate(() => soundPlayer.isPlaying)).toBe(true);
-});
-
 test('cancelled staged restore preserves existing library and cleans temporary audio', async () => {
     await importTracks();
     const target = path.join(directory, 'cancel.zip'), zip = new JSZip();
@@ -98,14 +85,6 @@ test('cancelled staged restore preserves existing library and cleans temporary a
     const keys = await page.evaluate(() => new Promise(resolve=>{const r=soundPlayer.db.transaction('files').objectStore('files').getAllKeys();r.onsuccess=()=>resolve(r.result);}));
     expect(keys.sort()).toEqual(before.sort());
 });
-
-test('packaged assets load offline without remote scripts', async () => {
-    expect(await page.evaluate(() => typeof JSZip)).toBe('function');
-    expect(await page.evaluate(() => [...document.scripts].every(s=>!s.src.startsWith('http')))).toBe(true);
-    await page.evaluate(() => document.fonts.ready);
-    expect(await page.evaluate(() => document.fonts.check('24px "Material Icons"'))).toBe(true);
-});
-
 
 test('failed export preserves an existing destination instead of writing a partial backup', async () => {
     await importTracks(); const target=path.join(directory,'existing.zip'); await fs.writeFile(target,'original-backup');
