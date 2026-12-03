@@ -2,7 +2,7 @@
 
 use serde_json::{json, Value};
 use std::{
-    net::{TcpListener, TcpStream},
+    net::{ TcpStream},
     process::{Child, Command},
     time::{Duration, Instant},
 };
@@ -70,11 +70,6 @@ impl DevTools {
 
 fn with_player(check: impl FnOnce(&mut DevTools, &std::path::Path)) {
     let profile = tempfile::tempdir().unwrap();
-    let port = TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port();
     let mut player = Player(
         Command::new(
             std::env::var_os("SOUNDPLAYER_NATIVE_EXECUTABLE")
@@ -83,7 +78,7 @@ fn with_player(check: impl FnOnce(&mut DevTools, &std::path::Path)) {
         .env("WEBVIEW2_USER_DATA_FOLDER", profile.path())
         .env(
             "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
-            format!("--remote-debugging-port={port} --mute-audio"),
+            "--remote-debugging-port=0 --mute-audio",
         )
         .spawn()
         .unwrap(),
@@ -99,25 +94,30 @@ fn with_player(check: impl FnOnce(&mut DevTools, &std::path::Path)) {
             player.0.try_wait().unwrap().is_none(),
             "SoundPlayer exited during startup"
         );
-        if let Some(targets) = client
-            .get(format!("http://127.0.0.1:{port}/json/list"))
-            .send()
-            .ok()
-            .and_then(|r| r.json::<Vec<Value>>().ok())
+        let port = ["EBWebView/DevToolsActivePort", "DevToolsActivePort"]
+            .iter()
+            .filter_map(|file| std::fs::read_to_string(profile.path().join(file)).ok())
+            .find_map(|contents| contents.lines().next()?.trim().parse::<u16>().ok());
+        let targets = port.and_then(|port| {
+            client
+                .get(format!("http://127.0.0.1:{port}/json/list"))
+                .send()
+                .ok()?
+                .json::<Vec<Value>>()
+                .ok()
+        });
+        if let Some(url) = targets
+            .iter()
+            .flatten()
+            .filter(|target| target["type"] == "page")
+            .find_map(|target| target["webSocketDebuggerUrl"].as_str())
         {
-            if let Some(url) = targets
-                .iter()
-                .filter(|t| t["type"] == "page")
-                .find_map(|t| t["webSocketDebuggerUrl"].as_str())
-            {
-                break url.to_owned();
-            }
+            break url.to_owned();
         }
         assert!(
             Instant::now() < deadline,
-            "WebView2 did not publish a page on 127.0.0.1:{port} (player PID {}, profile initialized: {})",
+            "WebView2 did not publish a debug page (player PID {}, assigned port: {port:?})",
             player.0.id(),
-            profile.path().read_dir().is_ok_and(|mut entries| entries.next().is_some()),
         );
         std::thread::sleep(Duration::from_millis(150));
     };
