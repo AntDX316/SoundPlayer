@@ -287,3 +287,53 @@ fn unselected_files_are_denied_and_folder_labels_are_literal_text() {
         );
     });
 }
+
+#[test]
+fn incomplete_and_cancelled_restores_preserve_the_saved_library() {
+    with_tracks(|dev| {
+        let before = dev.evaluate("[...soundPlayer.files.keys()].sort()");
+        for cancel in [false, true] {
+            dev.evaluate(&format!("window.cancelRestore = {cancel}"));
+            let outcome = dev.evaluate(r#"(async () => {
+                const p = soundPlayer;
+                const zip = new JSZip();
+                const files = [{id:'first',name:'one.wav'}, {id:'second',name:'two.wav'}];
+                zip.file('metadata.json', JSON.stringify({folders:[],fileInfo:files}));
+                zip.file('first', new Uint8Array([1,2,3]));
+                if (window.cancelRestore) zip.file('second', new Uint8Array([4,5,6]));
+                const bytes = await zip.generateAsync({type:'arraybuffer'});
+                // Supply the selected archive at the file bridge. Restore and IndexedDB use the real player.
+                window.electronAPI.showOpenDialog = async () => 'fixture.zip';
+                window.electronAPI.loadFile = async () => bytes;
+                let staged = 0, cancel;
+                let notice = '';
+                const dialog = p.showLoadingDialog.bind(p), store = p.storeFile.bind(p);
+                p.showLoadingDialog = async (...args) => {
+                    const controls = await dialog(...args);
+                    cancel = () => controls.cancelBtn.click();
+                    return controls;
+                };
+                p.storeFile = async (...args) => {
+                    await store(...args);
+                    staged++;
+                    if (window.cancelRestore) cancel();
+                };
+                p.showNotification = text => { notice = text; };
+                await p.loadFromFile();
+                return {staged, notice};
+            })()"#);
+            assert_eq!(outcome["staged"], if cancel { 1 } else { 0 });
+            if !cancel {
+                assert!(outcome["notice"]
+                    .as_str()
+                    .unwrap()
+                    .contains("Library not restored"));
+            }
+            assert_eq!(dev.evaluate("[...soundPlayer.files.keys()].sort()"), before);
+            dev.reload();
+            assert_eq!(dev.evaluate("[...soundPlayer.files.keys()].sort()"), before);
+            let stored = dev.evaluate("new Promise((ok,fail)=>{const r=soundPlayer.db.transaction('files').objectStore('files').getAllKeys();r.onsuccess=()=>ok(r.result.sort());r.onerror=()=>fail(r.error)})");
+            assert_eq!(stored, before);
+        }
+    });
+}

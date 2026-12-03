@@ -44,38 +44,6 @@ test('exports a portable ZIP and restores through native IPC', async () => {
     expect(await page.evaluate(() => soundPlayer.files.size)).toBe(3);
 });
 
-test('invalid or incomplete archives preserve the current library', async () => {
-    await importTracks(); const target = path.join(directory, 'broken.zip');
-    const zip = new JSZip(); zip.file('metadata.json', JSON.stringify({ folders: [], fileInfo: [{ id: 'missing', name: 'lost.wav' }] }));
-    await fs.writeFile(target, await zip.generateAsync({ type: 'nodebuffer' }));
-    await app.evaluate(({ dialog }, target) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [target] }); }, target);
-    const before = await page.evaluate(() => [...soundPlayer.files.keys()]);
-    await page.evaluate(() => soundPlayer.loadFromFile());
-    expect(await page.evaluate(() => [...soundPlayer.files.keys()])).toEqual(before);
-    await page.reload(); await page.evaluate(() => soundPlayer.ready);
-    expect(await page.evaluate(() => [...soundPlayer.files.keys()])).toEqual(before);
-});
-
-test('cancelled staged restore preserves existing library and cleans temporary audio', async () => {
-    await importTracks();
-    const target = path.join(directory, 'cancel.zip'), zip = new JSZip();
-    zip.file('metadata.json', JSON.stringify({folders: [], fileInfo: [{id:'new-one',name:'new-one.wav'},{id:'new-two',name:'new-two.wav'}]}));
-    zip.file('new-one', wav()); zip.file('new-two', wav());
-    await fs.writeFile(target, await zip.generateAsync({type:'nodebuffer'}));
-    await app.evaluate(({dialog},target)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[target]});},target);
-    const before = await page.evaluate(() => [...soundPlayer.files.keys()]);
-    await page.evaluate(async () => {
-        const p = soundPlayer, originalDialog = p.showLoadingDialog.bind(p), originalStore = p.storeFile.bind(p);
-        let cancel;
-        p.showLoadingDialog = async (...args) => { const dialog=await originalDialog(...args); cancel=()=>dialog.cancelBtn.click(); return dialog; };
-        p.storeFile = async (...args) => { await originalStore(...args); cancel(); };
-        await p.loadFromFile(); p.storeFile=originalStore; p.showLoadingDialog=originalDialog;
-    });
-    expect(await page.evaluate(() => [...soundPlayer.files.keys()])).toEqual(before);
-    const keys = await page.evaluate(() => new Promise(resolve=>{const r=soundPlayer.db.transaction('files').objectStore('files').getAllKeys();r.onsuccess=()=>resolve(r.result);}));
-    expect(keys.sort()).toEqual(before.sort());
-});
-
 test('failed export preserves an existing destination instead of writing a partial backup', async () => {
     await importTracks(); const target=path.join(directory,'existing.zip'); await fs.writeFile(target,'original-backup');
     await app.evaluate(({dialog},target)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:target});},target);
