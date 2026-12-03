@@ -91,7 +91,7 @@ jobs:
       - run: npm audit
       - run: npm run test:electron:unit
       - run: npm test
-      - run: npm run build:unpacked
+      - run: npm run build:electron:unpacked
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       - name: Test packaged executable

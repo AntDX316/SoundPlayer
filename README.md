@@ -27,7 +27,7 @@ SoundPlayer includes a Rust desktop host built with Tauri. On Windows with WebVi
 cargo run --locked
 ```
 
-Build an optimized native executable with `cargo build --release --locked` or `npm run build`. On Windows, `npm run build:win` packages the Rust portable ZIP and installer with PowerShell 7 and NSIS 3 on PATH.
+Build an optimized native executable with `cargo build --release --locked` or `npm run build`. For an unpackaged native binary, `npm run build:unpacked` writes `soundplayer-library` (or `soundplayer-library.exe` on Windows) to Cargo’s release directory. The older Electron directory build is available with `npm run build:electron:unpacked`. On Windows, `npm run build:win` packages the Rust portable ZIP and installer with PowerShell 7 and NSIS 3 on PATH.
 
 The existing `npm start` shortcut also launches the Rust player. Use `npm run start:electron` to open the older Electron profile and export its library.
 

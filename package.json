@@ -18,7 +18,8 @@
     "test": "playwright test",
     "test:unit": "cargo test --locked --lib",
     "test:electron:unit": "node --test tests/*.test.cjs",
-    "build:unpacked": "electron-builder --dir"
+    "build:unpacked": "cargo build --release --locked --bin soundplayer-library",
+    "build:electron:unpacked": "electron-builder --dir"
   },
   "build": {
     "appId": "com.soundplayer.app",
