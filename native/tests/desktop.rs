@@ -337,3 +337,40 @@ fn incomplete_and_cancelled_restores_preserve_the_saved_library() {
         }
     });
 }
+
+#[test]
+fn missing_track_prevents_overwriting_an_existing_backup() {
+    with_tracks(|dev| {
+        let folder = tempfile::tempdir().unwrap();
+        let backup = folder.path().join("existing.zip");
+        std::fs::write(&backup, b"original-backup").unwrap();
+        dev.evaluate(&format!(
+            "window.electronAPI.showSaveDialog = async () => {}; true",
+            json!(backup)
+        ));
+        let outcome = dev.evaluate(
+            r#"(async () => {
+            const player = soundPlayer;
+            const ids = [...player.files.keys()];
+            const transaction = player.db.transaction('files', 'readwrite');
+            transaction.objectStore('files').delete(ids[ids.length - 1]);
+            await new Promise((ok, fail) => {
+                transaction.oncomplete = ok;
+                transaction.onerror = () => fail(transaction.error);
+            });
+            let alertText = '', writes = 0;
+            window.alert = text => { alertText = text; };
+            const save = window.electronAPI.saveFile;
+            window.electronAPI.saveFile = (...args) => { writes++; return save(...args); };
+            await player.saveToFile();
+            return {alertText, writes};
+        })()"#,
+        );
+        assert!(outcome["alertText"]
+            .as_str()
+            .unwrap()
+            .contains("Stored audio is missing"));
+        assert_eq!(outcome["writes"], 0);
+        assert_eq!(std::fs::read(backup).unwrap(), b"original-backup");
+    });
+}
