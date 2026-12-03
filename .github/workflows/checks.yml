@@ -62,6 +62,33 @@ jobs:
       CARGO_TARGET_DIR: native/target
     steps:
       - uses: actions/checkout@v4
+      - name: Ensure the WebView2 Runtime is installed
+        shell: pwsh
+        run: |
+          $client = '{F3017226-FE2A-4295-8BDF-00C779A80AEE}'
+          $keys = @(
+            "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\$client",
+            "HKCU:\Software\Microsoft\EdgeUpdate\Clients\$client"
+          )
+          function Get-WebViewVersion {
+            foreach ($key in $keys) {
+              $version = Get-ItemPropertyValue -LiteralPath $key -Name pv -ErrorAction SilentlyContinue
+              if ($version -and $version -ne '0.0.0.0') { return $version }
+            }
+          }
+          $version = Get-WebViewVersion
+          if (!$version) {
+            $installer = Join-Path $env:RUNNER_TEMP 'MicrosoftEdgeWebView2Setup.exe'
+            Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $installer
+            $signature = Get-AuthenticodeSignature -LiteralPath $installer
+            if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'CN=Microsoft Corporation') {
+              throw 'Invalid Microsoft WebView2 installer signature'
+            }
+            $setup = Start-Process -FilePath $installer -ArgumentList '/silent', '/install' -WindowStyle Hidden -Wait -PassThru
+            $version = Get-WebViewVersion
+            if (!$version) { throw "WebView2 installation failed (exit $($setup.ExitCode))" }
+          }
+          Write-Host "WebView2 Runtime $version"
       - name: Test Rust library and desktop player
         run: cargo test --locked --release -- --test-threads=1
       - name: Package the Rust player
