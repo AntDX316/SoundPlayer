@@ -50,6 +50,12 @@ impl DevTools {
         );
         result["result"]["value"].clone()
     }
+    fn reload(&mut self) {
+        self.evaluate("window.__beforeReload=true");
+        self.command("Page.reload", json!({}));
+        self.wait("!window.__beforeReload && Boolean(window.soundPlayer?.ready)");
+        self.evaluate("soundPlayer.ready.then(()=>true)");
+    }
     fn wait(&mut self, condition: &str) {
         let deadline = Instant::now() + Duration::from_secs(20);
         while self.evaluate(condition) != true {
@@ -62,8 +68,7 @@ impl DevTools {
     }
 }
 
-#[test]
-fn native_player_restores_library_and_resumes_playback() {
+fn with_tracks(check: impl FnOnce(&mut DevTools)) {
     let profile = tempfile::tempdir().unwrap();
     let port = TcpListener::bind("127.0.0.1:0")
         .unwrap()
@@ -155,18 +160,61 @@ fn native_player_restores_library_and_resumes_playback() {
         json!({"objectId":input["result"]["objectId"],"files":tracks}),
     );
     dev.wait("soundPlayer.files.size===3 && !soundPlayer.libraryBusy");
-    dev.evaluate("soundPlayer.playFile([...soundPlayer.files.keys()][0]).then(()=>true)");
-    dev.wait("soundPlayer.isPlaying && soundPlayer.audioElement.duration >= 9.9");
-    dev.evaluate("soundPlayer.setVolume(35); soundPlayer.seek(50); soundPlayer.pause(); true");
-    dev.wait("soundPlayer.audioElement.currentTime > 4");
-    dev.evaluate("soundPlayer.saveState().then(()=>true)");
-    dev.evaluate("const search=document.getElementById('searchInput'); search.value='two'; search.dispatchEvent(new Event('input')); true");
-    dev.wait("document.querySelectorAll('.file-card').length===1 && document.querySelector('.file-card').textContent.includes('two')");
-    dev.evaluate("window.__beforeReload=true");
-    dev.command("Page.reload", json!({}));
-    dev.wait("!window.__beforeReload && Boolean(window.soundPlayer?.ready)");
-    dev.evaluate("soundPlayer.ready.then(()=>true)");
-    dev.wait("soundPlayer.files.size===3 && soundPlayer.activeObjectURLs.size===0 && soundPlayer.resumePosition>4 && Math.abs(soundPlayer.audioElement.volume-.35)<.001");
-    dev.evaluate("document.getElementById('playBtn').click(); true");
-    dev.wait("soundPlayer.isPlaying && soundPlayer.audioElement.currentTime>4");
+    check(&mut dev);
+}
+
+#[test]
+fn native_player_restores_library_and_resumes_playback() {
+    with_tracks(|dev| {
+        dev.evaluate("soundPlayer.playFile([...soundPlayer.files.keys()][0]).then(()=>true)");
+        dev.wait("soundPlayer.isPlaying && soundPlayer.audioElement.duration >= 9.9");
+        dev.evaluate("soundPlayer.setVolume(35); soundPlayer.seek(50); soundPlayer.pause(); true");
+        dev.wait("soundPlayer.audioElement.currentTime > 4");
+        dev.evaluate("soundPlayer.saveState().then(()=>true)");
+        dev.evaluate("const search=document.getElementById('searchInput'); search.value='two'; search.dispatchEvent(new Event('input')); true");
+        dev.wait("document.querySelectorAll('.file-card').length===1 && document.querySelector('.file-card').textContent.includes('two')");
+        dev.reload();
+        dev.wait("soundPlayer.files.size===3 && soundPlayer.activeObjectURLs.size===0 && soundPlayer.resumePosition>4 && Math.abs(soundPlayer.audioElement.volume-.35)<.001");
+        dev.evaluate("document.getElementById('playBtn').click(); true");
+        dev.wait("soundPlayer.isPlaying && soundPlayer.audioElement.currentTime>4");
+    });
+}
+
+#[test]
+fn shuffle_cycle_and_previous_track() {
+    with_tracks(|dev| {
+        dev.evaluate("soundPlayer.playFile([...soundPlayer.files.keys()][0]).then(()=>true)");
+        let first = dev.evaluate("soundPlayer.currentTrack");
+        let mut sequence = vec![first];
+        for _ in 0..2 {
+            dev.evaluate(
+                "window.lastTrack=soundPlayer.currentTrack; soundPlayer.playRandomTrack()",
+            );
+            dev.wait("soundPlayer.isPlaying && soundPlayer.currentTrack!==window.lastTrack");
+            let next = dev.evaluate("soundPlayer.currentTrack");
+            assert!(!sequence.contains(&next));
+            sequence.push(next);
+        }
+        dev.evaluate("soundPlayer.playPrevious().then(()=>true)");
+        assert_eq!(dev.evaluate("soundPlayer.currentTrack"), sequence[1]);
+    });
+}
+
+#[test]
+fn folder_selection_and_cleared_library_survive_reload() {
+    with_tracks(|dev| {
+        dev.evaluate("soundPlayer.folders.set('favorites',{name:'Favorites',files:new Set([soundPlayer.files.keys().next().value])}); soundPlayer.switchFolder('favorites'); soundPlayer.saveState().then(()=>true)");
+        dev.reload();
+        assert_eq!(
+            dev.evaluate("document.getElementById('currentFolderName').textContent"),
+            "Favorites"
+        );
+        assert_eq!(
+            dev.evaluate("document.querySelectorAll('.file-card').length"),
+            1
+        );
+        dev.evaluate("soundPlayer.clearAll().then(()=>true)");
+        dev.reload();
+        assert_eq!(dev.evaluate("soundPlayer.files.size"), 0);
+    });
 }

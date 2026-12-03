@@ -79,38 +79,6 @@ test('legacy ArrayBuffer libraries remain playable without eager audio reads', a
     await expect.poll(() => page.evaluate(() => soundPlayer.isPlaying)).toBe(true);
 });
 
-test('shuffle avoids repeats in a cycle and previous follows playback history', async () => {
-    await importTracks();
-    const sequence = await page.evaluate(async () => {
-        const p = soundPlayer, ids = [...p.files.keys()], sequence = [ids[0]];
-        await p.playFile(ids[0]);
-        const original = p.playFile.bind(p);
-        // Wait for async lazy reads before requesting the next track.
-        p.playFile = async (...args) => { const result = await original(...args); sequence.push(p.currentTrack); return result; };
-        p.playRandomTrack(); await new Promise(resolve => setTimeout(resolve, 100));
-        p.playRandomTrack(); await new Promise(resolve => setTimeout(resolve, 100));
-        const previous = sequence[1]; p.playPrevious(); await new Promise(resolve => setTimeout(resolve, 100));
-        return { cycle: sequence.slice(0, 3), previous, actual: p.currentTrack };
-    });
-    expect(new Set(sequence.cycle).size).toBe(3); expect(sequence.actual).toBe(sequence.previous);
-});
-
-
-test('folders persist and clearing the library stays cleared after restart', async () => {
-    await importTracks();
-    await page.evaluate(async () => {
-        const p = soundPlayer;
-        p.folders.set('favorites', { name: 'Favorites', files: new Set([p.files.keys().next().value]) });
-        p.switchFolder('favorites'); await p.saveState();
-    });
-    await page.reload(); await page.waitForFunction(() => window.soundPlayer?.ready); await page.evaluate(() => soundPlayer.ready);
-    await expect(page.locator('#currentFolderName')).toHaveText('Favorites');
-    await expect(page.locator('.file-card')).toHaveCount(1);
-    await page.evaluate(() => soundPlayer.clearAll());
-    await page.reload(); await page.waitForFunction(() => window.soundPlayer?.ready); await page.evaluate(() => soundPlayer.ready);
-    expect(await page.evaluate(() => soundPlayer.files.size)).toBe(0);
-});
-
 test('cancelled staged restore preserves existing library and cleans temporary audio', async () => {
     await importTracks();
     const target = path.join(directory, 'cancel.zip'), zip = new JSZip();
