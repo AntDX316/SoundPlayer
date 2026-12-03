@@ -59,7 +59,7 @@ On a synthetic 64-track, 64 MiB library, three trials per version on the same Wi
 
 ```bash
 npm ci
-npm run test:unit
+npm run test:electron:unit
 npm test
 node tests/benchmark.cjs 8ae4c94236752a4cb56529beea0582716e38f53f
 npm run build:electron:win

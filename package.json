@@ -16,7 +16,8 @@
     "build:electron:linux": "electron-builder build --linux",
     "build:all": "electron-builder build -wl",
     "test": "playwright test",
-    "test:unit": "node --test tests/*.test.cjs",
+    "test:unit": "cargo test --locked --lib",
+    "test:electron:unit": "node --test tests/*.test.cjs",
     "build:unpacked": "electron-builder --dir"
   },
   "build": {

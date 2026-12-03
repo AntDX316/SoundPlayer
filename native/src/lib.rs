@@ -93,7 +93,10 @@ mod tests {
         assert!(gate.read(&path).is_err());
         gate.grant(&path, Access::Read)?;
         assert_eq!(gate.read(&path)?, b"replacement");
-        assert_eq!(directory.path().read_dir()?.count(), 1);
+        let entries = std::fs::read_dir(directory.path())?
+            .map(|entry| entry.map(|file| file.file_name()))
+            .collect::<io::Result<Vec<_>>>()?;
+        assert_eq!(entries, [path.file_name().unwrap()]);
         File::options()
             .write(true)
             .open(&path)?

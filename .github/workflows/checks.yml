@@ -91,7 +91,7 @@ jobs:
       - run: npm ci
       - run: node node_modules/electron/install.js
       - run: npm audit
-      - run: npm run test:unit
+      - run: npm run test:electron:unit
       - run: npm test
       - run: npm run build:unpacked
         env:
