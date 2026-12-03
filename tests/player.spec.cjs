@@ -56,16 +56,6 @@ test('invalid or incomplete archives preserve the current library', async () => 
     expect(await page.evaluate(() => [...soundPlayer.files.keys()])).toEqual(before);
 });
 
-test('unselected paths are rejected and user names render as text', async () => {
-    const result = await page.evaluate(async () => {
-        try { await window.electronAPI.loadFile('C:/Windows/win.ini'); return false; } catch { return true; }
-    }); expect(result).toBe(true);
-    await page.evaluate(() => { soundPlayer.folders.set('test', { name: '<img src=x onerror="window.injected=true">', files: new Set() }); soundPlayer.updateFoldersList(); soundPlayer.handleSearch('<img src=x>'); });
-    expect(await page.evaluate(() => !!window.injected)).toBe(false);
-    await expect(page.locator('#folders img')).toHaveCount(0);
-    await expect(page.locator('#folders')).toContainText('<img');
-});
-
 test('cancelled staged restore preserves existing library and cleans temporary audio', async () => {
     await importTracks();
     const target = path.join(directory, 'cancel.zip'), zip = new JSZip();

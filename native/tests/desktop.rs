@@ -258,3 +258,32 @@ fn native_player_loads_bundled_scripts_fonts_and_zip_library() {
         assert_eq!(dev.evaluate(r#"document.fonts.load('24px "Material Icons"').then(fonts => fonts.some(f => f.status === 'loaded'))"#), true);
     });
 }
+
+#[test]
+fn unselected_files_are_denied_and_folder_labels_are_literal_text() {
+    with_player(|dev, profile| {
+        let path = profile.join("unselected.zip");
+        std::fs::write(&path, b"fixture").unwrap();
+        let path = json!(path);
+        let denied = dev.evaluate(&format!(
+            "window.electronAPI.loadFile({path}).then(() => false, e => String(e).includes('Open dialog'))"
+        ));
+        assert_eq!(denied, true);
+        dev.evaluate(
+            r#"
+            const label = '<strong>Example folder</strong>';
+            soundPlayer.folders.set('fixture', {name: label, files: new Set()});
+            soundPlayer.updateFoldersList();
+            soundPlayer.handleSearch('<strong>');
+        "#,
+        );
+        assert_eq!(
+            dev.evaluate("document.querySelector('#folders').textContent.includes(label)"),
+            true
+        );
+        assert_eq!(
+            dev.evaluate("document.querySelectorAll('#folders strong').length"),
+            0
+        );
+    });
+}
