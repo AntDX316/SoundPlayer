@@ -81,6 +81,35 @@ fn finish_close(
 
 fn main() {
     tauri::Builder::default()
+        .menu(|app| {
+            use tauri::menu::{AboutMetadata, Menu, MenuItem, PredefinedMenuItem, Submenu};
+            let exit = MenuItem::with_id(app, "exit-player", "Exit", true, Some("CmdOrCtrl+Q"))?;
+            let about = PredefinedMenuItem::about(
+                app,
+                Some("About SoundPlayer"),
+                Some(AboutMetadata {
+                    name: Some("SoundPlayer".into()),
+                    version: Some(app.config().version.clone().unwrap_or_default()),
+                    authors: Some(vec!["@AntDX316".into()]),
+                    comments: Some(
+                        "Audio player with spectrum visualization and library management.".into(),
+                    ),
+                    website: Some("https://x.com/AntDX316".into()),
+                    copyright: Some("© 2024 SoundPlayer".into()),
+                    ..Default::default()
+                }),
+            )?;
+            let file = Submenu::with_items(app, "File", true, &[&exit])?;
+            let help = Submenu::with_items(app, "Help", true, &[&about])?;
+            Menu::with_items(app, &[&file, &help])
+        })
+        .on_menu_event(|app, event| {
+            if event.id().as_ref() == "exit-player" {
+                if let Some(player) = app.get_webview_window("main") {
+                    let _ = player.close();
+                }
+            }
+        })
         .manage(Grants::default())
         .manage(AtomicBool::new(false))
         .on_window_event(|window, event| {
