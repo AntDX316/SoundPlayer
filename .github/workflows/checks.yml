@@ -72,6 +72,8 @@ jobs:
           foreach ($file in 'LICENSE', 'licenses/JSZip.md', 'licenses/Material-Icons.txt') {
             if (!(Test-Path (Join-Path $package $file) -PathType Leaf)) { throw "Missing $file" }
           }
+          $env:SOUNDPLAYER_NATIVE_EXECUTABLE = Join-Path $package 'SoundPlayer.exe'
+          cargo test --locked --release --test desktop portable_archive_round_trip
       - uses: actions/upload-artifact@v4
         with:
           name: SoundPlayer-Windows-portable

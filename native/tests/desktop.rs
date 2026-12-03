@@ -76,14 +76,17 @@ fn with_player(check: impl FnOnce(&mut DevTools, &std::path::Path)) {
         .unwrap()
         .port();
     let mut player = Player(
-        Command::new(env!("CARGO_BIN_EXE_soundplayer-library"))
-            .env("WEBVIEW2_USER_DATA_FOLDER", profile.path())
-            .env(
-                "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
-                format!("--remote-debugging-port={port} --mute-audio"),
-            )
-            .spawn()
-            .unwrap(),
+        Command::new(
+            std::env::var_os("SOUNDPLAYER_NATIVE_EXECUTABLE")
+                .unwrap_or_else(|| env!("CARGO_BIN_EXE_soundplayer-library").into()),
+        )
+        .env("WEBVIEW2_USER_DATA_FOLDER", profile.path())
+        .env(
+            "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
+            format!("--remote-debugging-port={port} --mute-audio"),
+        )
+        .spawn()
+        .unwrap(),
     );
     let client = reqwest::blocking::Client::builder()
         .no_proxy()
@@ -422,7 +425,16 @@ fn select_archive(pid: u32, title: &str, path: &std::path::Path) {
                 );
                 let ok = GetDlgItem(dialog, 1);
                 if !edit.is_null() && !ok.is_null() {
-                    assert_ne!(SendMessageW(edit, WM_SETTEXT, 0, path.as_ptr() as isize), 0);
+                    // Shell initialization can replace the filename while the dialog opens.
+                    std::thread::sleep(Duration::from_millis(500));
+                    SendMessageW(edit, WM_SETTEXT, 0, path.as_ptr() as isize);
+                    let mut actual = vec![0u16; path.len() + 1];
+                    std::thread::sleep(Duration::from_millis(150));
+                    let count =
+                        SendMessageW(edit, WM_GETTEXT, actual.len(), actual.as_mut_ptr() as isize);
+                    if count < 0 || actual[..count as usize] != path[..path.len() - 1] {
+                        break;
+                    }
                     assert_ne!(PostMessageW(dialog, WM_COMMAND, 1, ok as isize), 0);
                     std::thread::sleep(Duration::from_millis(350));
                     if IsWindow(dialog) == 0 {
@@ -441,7 +453,7 @@ fn select_archive(pid: u32, title: &str, path: &std::path::Path) {
 }
 
 #[test]
-fn portable_archive_exports_through_windows_save_dialog() {
+fn portable_archive_round_trip_through_windows_dialogs() {
     with_tracks(|dev| {
         let folder = tempfile::tempdir().unwrap();
         let archive = folder.path().join("library.zip");
@@ -459,7 +471,7 @@ fn portable_archive_exports_through_windows_save_dialog() {
         select_archive(dev.2, "Save Library", &archive);
         dev.evaluate("window.operation.then(()=>true)");
         assert!(std::fs::read(&archive).unwrap().starts_with(b"PK\x03\x04"));
-        let archive_data = std::fs::read(archive).unwrap();
+        let archive_data = std::fs::read(&archive).unwrap();
         // Match ZIP metadata to the audio entries independently of the restore workflow.
         use std::io::Read;
         let mut zip = zip::ZipArchive::new(std::io::Cursor::new(archive_data)).unwrap();
@@ -482,5 +494,12 @@ fn portable_archive_exports_through_windows_save_dialog() {
         }
         exported.sort_by(|a, b| a[0].as_str().cmp(&b[0].as_str()));
         assert_eq!(json!(exported), original);
+        dev.evaluate("soundPlayer.clearAll().then(()=>true)");
+        assert_eq!(dev.evaluate("soundPlayer.files.size"), 0);
+        dev.evaluate("window.operation=soundPlayer.loadFromFile(); true");
+        select_archive(dev.2, "Load Library", &archive);
+        dev.evaluate("window.operation.then(()=>true)");
+        dev.reload();
+        assert_eq!(dev.evaluate(fingerprint), original);
     });
 }
