@@ -182,10 +182,9 @@ This project is licensed under the Apache License 2.0 - see the [LICENSE](LICENS
 The `rust/native-desktop` branch includes a Tauri host for the player. On Windows with WebView2 and the Rust MSVC toolchain installed, run these commands from the repository root:
 
 ```sh
-npm ci --ignore-scripts
 cargo run --locked --manifest-path native/Cargo.toml
 ```
 
-Cargo embeds the player UI, ZIP library and icon font in the executable. The Open and Save library dialogs grant the Rust host access to the selected ZIP. The preview uses a separate WebView profile. To bring over an Electron library, export its ZIP in the released player and open the ZIP in the preview.
+The native build requires no Node.js or npm installation. Cargo embeds the player UI, ZIP library and icon font in the executable. The Open and Save library dialogs grant the Rust host access to the selected ZIP. The preview uses a separate WebView profile. To bring over an Electron library, export its ZIP in the released player and open the ZIP in the preview.
 
 To package the Rust preview on Windows, run `.\native\package-windows.ps1` from PowerShell. Extract `native/target/SoundPlayer-Windows-portable.zip` and launch `SoundPlayer.exe` on a Windows PC with WebView2 installed.
