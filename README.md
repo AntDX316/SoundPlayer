@@ -15,6 +15,10 @@ With its beautiful dark theme interface and responsive design, SoundPlayer makes
 
 Whether you're organizing your library, creating custom playlists, or just enjoying your favorite tracks with crystal-clear audio playback, SoundPlayer provides all the tools you need in an elegant, easy-to-use package.
 
+## Windows download
+
+Download the [SoundPlayer 1.2.0 installer or portable ZIP](https://github.com/AntDX316/SoundPlayer/releases/tag/v1.2.0) for x64 Windows with WebView2. To transfer your Electron library, export a ZIP from the old player and open it in the Rust player.
+
 ## Run the Rust desktop player
 
 SoundPlayer includes a Rust desktop host built with Tauri. On Windows with WebView2 and the Rust MSVC toolchain installed, run these commands from the repository root:
@@ -23,11 +27,11 @@ SoundPlayer includes a Rust desktop host built with Tauri. On Windows with WebVi
 cargo run --locked
 ```
 
-The native build requires no Node.js or npm installation. Cargo embeds the player UI, ZIP library and icon font in the executable. The Open and Save library dialogs grant the Rust host access to the selected ZIP. The preview uses a separate WebView profile. To bring over an Electron library, export its ZIP in the released player and open the ZIP in the preview.
+The native build requires no Node.js or npm installation. Cargo embeds the player UI, ZIP library and icon font in the executable. The Open and Save library dialogs grant the Rust host access to the selected ZIP. The Rust player uses a separate WebView profile.
 
-To package the Rust preview on Windows, run `.\native\package-windows.ps1` from PowerShell. Extract `native/target/SoundPlayer-Windows-portable.zip` and launch `SoundPlayer.exe` on a Windows PC with WebView2 installed.
+To package the Rust player on Windows, run `.\native\package-windows.ps1` from PowerShell. Extract `native/target/SoundPlayer-Windows-portable.zip` and launch `SoundPlayer.exe` on a Windows PC with WebView2 installed.
 
-For a per-user Windows installation, download SoundPlayer-Rust-Setup.exe from the preview release. It adds a Start menu shortcut and an entry in Installed apps. WebView2 is required. To build the installer, run the portable packaging script above, then run `makensis native/windows-installer.nsi` with NSIS 3.
+For a per-user Windows installation, download SoundPlayer-Rust-Setup.exe from the Windows release. It adds a Start menu shortcut and an entry in Installed apps. WebView2 is required. To build the installer, run the portable packaging script above, then run `makensis native/windows-installer.nsi` with NSIS 3.
 
 ## Version 1.1.1
 
@@ -69,7 +73,7 @@ Integration tests use isolated temporary profiles, never your normal library. Th
 - 🔊 Volume and seek controls
 - 📱 Responsive design
 
-## 🚀 Quick Start
+## Electron compatibility build
 
 ### Prerequisites
 

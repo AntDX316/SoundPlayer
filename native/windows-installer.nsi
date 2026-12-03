@@ -1,11 +1,11 @@
 Unicode true
-Name "SoundPlayer Rust Preview"
+Name "SoundPlayer Rust"
 OutFile "target\SoundPlayer-Rust-Setup.exe"
-InstallDir "$LOCALAPPDATA\Programs\SoundPlayer Rust Preview"
+InstallDir "$LOCALAPPDATA\Programs\SoundPlayer Rust"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
 Icon "icons\icon.ico"
-!define APPKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\SoundPlayerRustPreview"
+!define APPKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\SoundPlayerRust"
 
 Page instfiles
 UninstPage uninstConfirm
@@ -21,15 +21,16 @@ Section
   File "target\portable\SoundPlayer\licenses\Material-Icons.txt"
   SetOutPath "$INSTDIR"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
-  CreateShortcut "$SMPROGRAMS\SoundPlayer Rust Preview.lnk" "$INSTDIR\SoundPlayer.exe"
-  WriteRegStr HKCU "${APPKEY}" "DisplayName" "SoundPlayer Rust Preview"
+  CreateShortcut "$SMPROGRAMS\SoundPlayer Rust.lnk" "$INSTDIR\SoundPlayer.exe"
+  WriteRegStr HKCU "${APPKEY}" "DisplayName" "SoundPlayer Rust"
+  WriteRegStr HKCU "${APPKEY}" "DisplayVersion" "1.2.0"
   WriteRegStr HKCU "${APPKEY}" "DisplayIcon" "$INSTDIR\SoundPlayer.exe"
   WriteRegStr HKCU "${APPKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd
 
 Section "Uninstall"
   SetShellVarContext current
-  Delete "$SMPROGRAMS\SoundPlayer Rust Preview.lnk"
+  Delete "$SMPROGRAMS\SoundPlayer Rust.lnk"
   DeleteRegKey HKCU "${APPKEY}"
   Delete "$INSTDIR\SoundPlayer.exe"
   Delete "$INSTDIR\LICENSE"
