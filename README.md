@@ -27,6 +27,8 @@ The native build requires no Node.js or npm installation. Cargo embeds the playe
 
 To package the Rust preview on Windows, run `.\native\package-windows.ps1` from PowerShell. Extract `native/target/SoundPlayer-Windows-portable.zip` and launch `SoundPlayer.exe` on a Windows PC with WebView2 installed.
 
+For a per-user Windows installation, download SoundPlayer-Rust-Setup.exe from the preview release. It adds a Start menu shortcut and an entry in Installed apps. WebView2 is required. To build the installer, run the portable packaging script above, then run `makensis native/windows-installer.nsi` with NSIS 3.
+
 ## Version 1.1.1
 
 Renamed the repository and desktop branding to SoundPlayer. Existing library profiles and installer identity are preserved.
