@@ -60,7 +60,7 @@ On a synthetic 64-track, 64 MiB library, three trials per version on the same Wi
 ```bash
 npm ci
 npm run test:electron:unit
-npm test
+npm run test:electron
 node tests/benchmark.cjs 8ae4c94236752a4cb56529beea0582716e38f53f
 npm run build:electron:win
 ```
@@ -78,6 +78,8 @@ Integration tests use isolated temporary profiles, never your normal library. Th
 - 💾 Save/Load library functionality
 - 🔊 Volume and seek controls
 - 📱 Responsive design
+
+Run `cargo test --locked` or `npm test` for native checks. On Windows the suite launches the Rust player in a temporary WebView2 profile, imports a WAV, and verifies the saved library after reload.
 
 ## Electron compatibility build
 

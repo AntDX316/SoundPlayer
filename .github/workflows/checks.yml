@@ -56,8 +56,8 @@ jobs:
       CARGO_TARGET_DIR: native/target
     steps:
       - uses: actions/checkout@v4
-      - name: Test Rust library access
-        run: cargo test --locked --release --lib
+      - name: Test Rust library and desktop player
+        run: cargo test --locked --release
       - name: Package the Rust player
         run: ./native/package-windows.ps1
       - name: Verify portable executable and licenses
@@ -90,11 +90,11 @@ jobs:
       - run: node node_modules/electron/install.js
       - run: npm audit
       - run: npm run test:electron:unit
-      - run: npm test
+      - run: npm run test:electron
       - run: npm run build:electron:unpacked
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       - name: Test packaged executable
-        run: npm test
+        run: npm run test:electron
         env:
           SOUNDPLAYER_EXECUTABLE: '${{ github.workspace }}\dist\win-unpacked\SoundPlayer.exe'
