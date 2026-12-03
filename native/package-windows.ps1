@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param()
+param([switch]$Installer)
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
@@ -18,6 +18,13 @@ try {
     $output = Join-Path $target 'SoundPlayer-Windows-portable.zip'
     Compress-Archive -Path $stage -DestinationPath $output -Force
     Get-FileHash -LiteralPath $output
+    if ($Installer) {
+        $compiler = Get-Command makensis.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+        if (!$compiler) { throw 'Install NSIS 3 and add makensis.exe to PATH to build the Windows installer.' }
+        & $compiler.Source /V2 native/windows-installer.nsi
+        if ($LASTEXITCODE -ne 0) { throw 'Windows installer build failed' }
+        Get-FileHash -LiteralPath (Join-Path $target 'SoundPlayer-Rust-Setup.exe')
+    }
 } finally {
     Pop-Location
 }

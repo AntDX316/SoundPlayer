@@ -6,8 +6,10 @@
   "scripts": {
     "start": "cargo run --locked",
     "start:electron": "electron .",
-    "build": "electron-builder build",
-    "build:win": "electron-builder build --win nsis",
+    "build": "cargo build --release --locked",
+    "build:electron": "electron-builder build",
+    "build:win": "pwsh -NoProfile -File native/package-windows.ps1 -Installer",
+    "build:electron:win": "electron-builder build --win nsis",
     "build:mac": "electron-builder build --mac",
     "build:linux": "electron-builder build --linux",
     "build:all": "electron-builder build -wl",

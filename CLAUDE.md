@@ -7,8 +7,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ### Development
 - `cargo run --locked` or `npm start` - Launch the Rust desktop application
 - `npm run start:electron` - Launch the Electron compatibility application
-- `npm run build` - Build for current platform
-- `npm run build:win` - Build Windows installer (NSIS)
+- `npm run build` - Build the Rust release executable for the current platform
+- `npm run build:win` - Build the Rust portable ZIP and Windows installer (NSIS 3 on PATH)
 - `npm run build:mac` - Build macOS DMG
 - `npm run build:linux` - Build Linux AppImage/DEB
 - `npm run build:all` - Build for Windows and Linux
