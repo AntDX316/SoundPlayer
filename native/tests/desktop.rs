@@ -113,7 +113,12 @@ fn with_player(check: impl FnOnce(&mut DevTools, &std::path::Path)) {
                 break url.to_owned();
             }
         }
-        assert!(Instant::now() < deadline, "WebView2 did not start");
+        assert!(
+            Instant::now() < deadline,
+            "WebView2 did not publish a page on 127.0.0.1:{port} (player PID {}, profile initialized: {})",
+            player.0.id(),
+            profile.path().read_dir().is_ok_and(|mut entries| entries.next().is_some()),
+        );
         std::thread::sleep(Duration::from_millis(150));
     };
     let (mut ws, _) = tungstenite::connect(url.as_str()).unwrap();

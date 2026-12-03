@@ -63,7 +63,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Test Rust library and desktop player
-        run: cargo test --locked --release
+        run: cargo test --locked --release -- --test-threads=1
       - name: Package the Rust player
         run: ./native/package-windows.ps1
       - name: Verify portable executable and licenses
