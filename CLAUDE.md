@@ -5,7 +5,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 ### Development
-- `npm start` - Launch the Electron application
+- `cargo run --locked` or `npm start` - Launch the Rust desktop application
+- `npm run start:electron` - Launch the Electron compatibility application
 - `npm run build` - Build for current platform
 - `npm run build:win` - Build Windows installer (NSIS)
 - `npm run build:mac` - Build macOS DMG

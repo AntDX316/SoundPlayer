@@ -27,6 +27,8 @@ SoundPlayer includes a Rust desktop host built with Tauri. On Windows with WebVi
 cargo run --locked
 ```
 
+The existing `npm start` shortcut also launches the Rust player. Use `npm run start:electron` to open the older Electron profile and export its library.
+
 The native build requires no Node.js or npm installation. Cargo embeds the player UI, ZIP library and icon font in the executable. The Open and Save library dialogs grant the Rust host access to the selected ZIP. The Rust player uses a separate WebView profile.
 
 To package the Rust player on Windows, run `.\native\package-windows.ps1` from PowerShell. Extract `native/target/SoundPlayer-Windows-portable.zip` and launch `SoundPlayer.exe` on a Windows PC with WebView2 installed.
@@ -102,7 +104,7 @@ cd SoundPlayer
 npm install
 
 # Start the application
-npm start
+npm run start:electron
 
 # Build for your platform (optional)
 npm run build
@@ -111,7 +113,7 @@ npm run build
 ## 📖 Usage
 
 1. **Launch the Application**
-   - Double-click the executable or run `npm start` if using source code
+   - Double-click the executable or run `cargo run --locked` if using source code
    - The application will open in a new window
 
 2. **Add Music**

@@ -4,7 +4,8 @@
   "description": "Desktop audio player with spectrum visualization, library management, safe ZIP backups and playback resume",
   "main": "main.js",
   "scripts": {
-    "start": "electron .",
+    "start": "cargo run --locked",
+    "start:electron": "electron .",
     "build": "electron-builder build",
     "build:win": "electron-builder build --win nsis",
     "build:mac": "electron-builder build --mac",
