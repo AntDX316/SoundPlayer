@@ -15,7 +15,7 @@ impl Drop for Player {
         let _ = self.0.wait();
     }
 }
-struct DevTools(WebSocket<MaybeTlsStream<TcpStream>>, u32);
+struct DevTools(WebSocket<MaybeTlsStream<TcpStream>>, u32, u32);
 impl DevTools {
     fn command(&mut self, method: &str, params: Value) -> Value {
         self.1 += 1;
@@ -119,7 +119,7 @@ fn with_player(check: impl FnOnce(&mut DevTools, &std::path::Path)) {
             .set_read_timeout(Some(Duration::from_secs(30)))
             .unwrap();
     }
-    let mut dev = DevTools(ws, 0);
+    let mut dev = DevTools(ws, 0, player.0.id());
     dev.wait("Boolean(window.soundPlayer?.ready)");
     dev.evaluate("soundPlayer.ready.then(()=>true)");
     check(&mut dev, profile.path());
@@ -372,5 +372,115 @@ fn missing_track_prevents_overwriting_an_existing_backup() {
             .contains("Stored audio is missing"));
         assert_eq!(outcome["writes"], 0);
         assert_eq!(std::fs::read(backup).unwrap(), b"original-backup");
+    });
+}
+
+fn select_archive(pid: u32, title: &str, path: &std::path::Path) {
+    use std::{os::windows::ffi::OsStrExt, ptr::null_mut};
+    use windows_sys::Win32::UI::WindowsAndMessaging::*;
+    unsafe extern "system" fn filename_edit(
+        hwnd: windows_sys::Win32::Foundation::HWND,
+        output: isize,
+    ) -> i32 {
+        let mut class = [0u16; 16];
+        if matches!(GetDlgCtrlID(hwnd), 1001 | 1148)
+            && GetClassNameW(hwnd, class.as_mut_ptr(), 16) == 4
+            && class[..4].iter().copied().eq("Edit".encode_utf16())
+        {
+            *(output as *mut windows_sys::Win32::Foundation::HWND) = hwnd;
+            return 0;
+        }
+        1
+    }
+    let title: Vec<u16> = title.encode_utf16().chain(Some(0)).collect();
+    let path: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+    let deadline = Instant::now() + Duration::from_secs(15);
+    loop {
+        // Limit automation to the file dialog owned by this isolated test process.
+        unsafe {
+            let mut dialog = null_mut();
+            loop {
+                dialog = FindWindowExW(
+                    null_mut(),
+                    dialog,
+                    windows_sys::w!("#32770"),
+                    title.as_ptr(),
+                );
+                if dialog.is_null() {
+                    break;
+                }
+                let mut owner = 0;
+                GetWindowThreadProcessId(dialog, &mut owner);
+                if owner != pid {
+                    continue;
+                }
+                let mut edit: windows_sys::Win32::Foundation::HWND = null_mut();
+                EnumChildWindows(
+                    dialog,
+                    Some(filename_edit),
+                    std::ptr::addr_of_mut!(edit) as isize,
+                );
+                let ok = GetDlgItem(dialog, 1);
+                if !edit.is_null() && !ok.is_null() {
+                    assert_ne!(SendMessageW(edit, WM_SETTEXT, 0, path.as_ptr() as isize), 0);
+                    assert_ne!(PostMessageW(dialog, WM_COMMAND, 1, ok as isize), 0);
+                    std::thread::sleep(Duration::from_millis(350));
+                    if IsWindow(dialog) == 0 {
+                        return;
+                    }
+                    break;
+                }
+            }
+        }
+        assert!(
+            Instant::now() < deadline,
+            "Could not select archive in the test player's file dialog"
+        );
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+#[test]
+fn portable_archive_exports_through_windows_save_dialog() {
+    with_tracks(|dev| {
+        let folder = tempfile::tempdir().unwrap();
+        let archive = folder.path().join("library.zip");
+        let fingerprint = r#"(async () => {
+            const result = [];
+            for (const [id, track] of soundPlayer.files) {
+                const data = await (await soundPlayer.getFile(id)).arrayBuffer();
+                const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', data));
+                result.push([track.name, Array.from(digest).join(',')]);
+            }
+            return result.sort();
+        })()"#;
+        let original = dev.evaluate(fingerprint);
+        dev.evaluate("window.operation=soundPlayer.saveToFile(); true");
+        select_archive(dev.2, "Save Library", &archive);
+        dev.evaluate("window.operation.then(()=>true)");
+        assert!(std::fs::read(&archive).unwrap().starts_with(b"PK\x03\x04"));
+        let archive_data = std::fs::read(archive).unwrap();
+        // Match ZIP metadata to the audio entries independently of the restore workflow.
+        use std::io::Read;
+        let mut zip = zip::ZipArchive::new(std::io::Cursor::new(archive_data)).unwrap();
+        let metadata: Value =
+            serde_json::from_reader(zip.by_name("metadata.json").unwrap()).unwrap();
+        let mut exported = Vec::new();
+        for track in metadata["fileInfo"].as_array().unwrap() {
+            let mut audio = Vec::new();
+            zip.by_name(track["id"].as_str().unwrap())
+                .unwrap()
+                .read_to_end(&mut audio)
+                .unwrap();
+            use sha2::{Digest, Sha256};
+            let digest = Sha256::digest(audio)
+                .iter()
+                .map(u8::to_string)
+                .collect::<Vec<_>>()
+                .join(",");
+            exported.push(json!([track["name"], digest]));
+        }
+        exported.sort_by(|a, b| a[0].as_str().cmp(&b[0].as_str()));
+        assert_eq!(json!(exported), original);
     });
 }
