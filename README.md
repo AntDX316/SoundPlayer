@@ -4,8 +4,6 @@
 ![SoundPlayer screenshot](docs/soundplayer-original-4cc310938009.png)
 
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
-[![Electron](https://img.shields.io/badge/Electron-Latest-blue.svg)](https://www.electronjs.org/)
-[![Node.js](https://img.shields.io/badge/Node.js-v24+-green.svg)](https://nodejs.org/)
 
 SoundPlayer is a sleek, modern audio player that brings your music to life with stunning spectrum visualization.
 
@@ -27,13 +25,11 @@ SoundPlayer includes a Rust desktop host built with Tauri. On Windows with WebVi
 cargo run --locked
 ```
 
-Build an optimized native executable with `cargo build --release --locked` or `npm run build`. For an unpackaged native binary, `npm run build:unpacked` writes `soundplayer-library` (or `soundplayer-library.exe` on Windows) to Cargo’s release directory. The older Electron directory build is available with `npm run build:electron:unpacked`. On Windows, `npm run build:win` packages the Rust portable ZIP and installer with PowerShell 7 and NSIS 3 on PATH.
-
-The existing `npm start` shortcut also launches the Rust player. Use `npm run start:electron` to open the older Electron profile and export its library.
+Build an optimized executable in Cargo’s release directory with `cargo build --release --locked`.
 
 The native build requires no Node.js or npm installation. Cargo embeds the player UI, ZIP library and icon font in the executable. The Open and Save library dialogs grant the Rust host access to the selected ZIP. The Rust player uses a separate WebView profile.
 
-On macOS or Linux, run `bash native/package-unix.sh` to build the native archive at `target/SoundPlayer.tar.gz`. The corresponding npm shortcuts are `npm run build:mac` and `npm run build:linux`.
+On macOS or Linux, run `bash native/package-unix.sh` to build the native archive at `target/SoundPlayer.tar.gz`.
 
 To package the Rust player on Windows, run `.\native\package-windows.ps1` from PowerShell. Extract `native/target/SoundPlayer-Windows-portable.zip` and launch `SoundPlayer.exe` on a Windows PC with WebView2 installed.
 
@@ -57,16 +53,6 @@ Electron and build dependencies were updated; unused FFmpeg packaging was remove
 
 On a synthetic 64-track, 64 MiB library, three trials per version on the same Windows machine and Electron 45.2.3 runtime gave median library-state restoration of **124.1 ms before and 1.4 ms after**. Startup audio reads fell from 64 MiB/64 requests to zero. This measures the restoration step, not total startup; audio reads now happen on selection.
 
-```bash
-npm ci
-npm run test:electron:unit
-npm run test:electron
-node tests/benchmark.cjs 8ae4c94236752a4cb56529beea0582716e38f53f
-npm run build:electron:win
-```
-
-Integration tests use isolated temporary profiles, never your normal library. The same tests can target the packaged executable by setting `SOUNDPLAYER_EXECUTABLE` to its absolute path. The Windows CI workflow runs both development and packaged tests.
-
 ## ✨ Features
 
 - 🎵 Audio playback with spectrum visualization
@@ -79,44 +65,11 @@ Integration tests use isolated temporary profiles, never your normal library. Th
 - 🔊 Volume and seek controls
 - 📱 Responsive design
 
-Run `cargo test --locked` or `npm test` for native checks. On Windows the suite launches the Rust player in a temporary WebView2 profile, imports three WAV files, checks playback, seeking, volume, and search, then reloads and verifies playback resumes at the saved position.
+Run `cargo test --locked` for native checks. On Windows the suite launches the Rust player in a temporary WebView2 profile, imports three WAV files, checks playback, seeking, volume, and search, then reloads and verifies playback resumes at the saved position.
 
-## Electron compatibility build
+## Export a library from the old Electron player
 
-Automatic GitHub checks build and test the Rust player. Run the SoundPlayer checks workflow with Electron compatibility enabled to test the legacy export build.
-
-### Prerequisites
-
-- [Node.js](https://nodejs.org/) (v24 or higher)
-- npm (comes with Node.js)
-
-### Installation
-
-#### Method 1: Download Executable (Recommended)
-
-1. Download the appropriate file for your system:
-   - Windows: `SoundPlayer-Setup.exe` (installer) or `SoundPlayer-Portable.exe`
-   - macOS: `SoundPlayer.dmg`
-   - Linux: `SoundPlayer.AppImage` or `soundplayer.deb`
-2. Run the downloaded file
-3. Start enjoying your music!
-
-#### Method 2: Build from Source
-
-```bash
-# Clone the repository
-git clone https://github.com/AntDX316/SoundPlayer.git
-cd SoundPlayer
-
-# Install dependencies
-npm install
-
-# Start the application
-npm run start:electron
-
-# Build for your platform (optional)
-npm run build:electron
-```
+Open the existing Electron installation and save the library as a ZIP. If you need to build the old player, use the [legacy Electron export snapshot](https://github.com/AntDX316/SoundPlayer/tree/legacy-electron-export). Open the exported ZIP in the Rust player.
 
 ## 📖 Usage
 
@@ -204,4 +157,3 @@ This project is licensed under the Apache License 2.0 - see the [LICENSE](LICENS
 ## 🙏 Acknowledgments
 
 - Thanks to all contributors who have helped shape SoundPlayer
-- Built with [Electron](https://www.electronjs.org/)

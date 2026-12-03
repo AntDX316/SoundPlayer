@@ -22,11 +22,7 @@ fn main() {
         if asset == "index.html" {
             let html = fs::read_to_string(input)
                 .unwrap()
-                .replace("node_modules/jszip/", "vendor/jszip/")
-                .replace(
-                    "node_modules/@fontsource/material-icons/",
-                    "vendor/material-icons/",
-                )
+                .replace("native/vendor/", "vendor/")
                 .replace(
                     "connect-src 'self'",
                     "connect-src 'self' ipc: http://ipc.localhost",

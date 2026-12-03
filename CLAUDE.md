@@ -5,23 +5,18 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 ### Development
-- `cargo run --locked` or `npm start` - Launch the Rust desktop application
-- `npm run start:electron` - Launch the Electron compatibility application
-- `npm run build` - Build the Rust release executable for the current platform
-- `npm run build:win` - Build the Rust portable ZIP and Windows installer (NSIS 3 on PATH)
-- `npm run build:mac` - Package the Rust macOS app archive on macOS
-- `npm run build:linux` - Package the Rust Linux executable archive on Linux
-- `npm run build:all` - Build for Windows and Linux
-- `python server.py` - Start local HTTP server for web testing (port 8000)
-
-### Dependencies
-- `npm install` - Install all dependencies
+- `cargo run --locked` - Launch the Rust desktop application
+- `cargo build --release --locked` - Build the native executable
+- `cargo test --locked` - Run the native checks
+- `pwsh -File native/package-windows.ps1 -Installer` - Build the Windows ZIP and installer
+- `bash native/package-unix.sh` - Package on macOS or Linux
+- `python server.py` - Preview browser assets on port 8000
 
 ## Architecture
 
-SoundPlayer is an Electron-based desktop audio player with the following structure:
+SoundPlayer uses a Rust Tauri desktop host with the following structure:
 
-- **main.js** - Electron main process, handles window creation, native dialogs, file I/O via IPC
+- **native/src/main.rs** - Tauri host for native dialogs and file access
 - **index.html** - Main UI structure with sidebar (folders/controls) and main content area
 - **app.js** - Core application logic as SoundPlayer class with audio processing, visualization, library management
 - **styles.css** - Complete styling for dark theme UI
@@ -43,10 +38,4 @@ SoundPlayer is an Electron-based desktop audio player with the following structu
 - Folders stored as Map with file associations
 - Real-time search filtering with case-insensitive matching
 
-**IPC Handlers (main.js):**
-- `save-file` / `load-file` - File system operations
-- `show-save-dialog` / `show-open-dialog` - Native file dialogs
-- `show-directory-dialog` - Directory selection
-- `check-file-exists` - File existence validation
-
-The application supports both native Electron builds and web-based testing via the Python server.
+The browser UI calls Tauri commands through `native/native-bridge.js`. The Rust host grants access to ZIP paths selected in native dialogs and writes library backups atomically.
